@@ -20,6 +20,8 @@ const EpochProgressCard = ({epoch = {}}) => {
 
 const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
   const epochMetrics = type === 'pool' ? epoch : metrics;
+  const updatedAt = Date.parse(metrics.updated_at);
+  const staleMetrics = !Number.isFinite(updatedAt) || Date.now() - updatedAt > 24 * 60 * 60 * 1000;
 
   const items = type === 'pool'
     ? [
@@ -73,6 +75,7 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
   return (
     type === 'pool' ? (
       <div className="pool-metrics">
+        {staleMetrics && <Typography.Text type="warning">Pool metrics may be outdated{Number.isFinite(updatedAt) ? ` (last updated ${new Date(updatedAt).toLocaleString()})` : ''}.</Typography.Text>}
         <div className="metrics-grid metrics-grid-pool metrics-grid-pool-primary">
           <EpochProgressCard epoch={epochMetrics} />
           {items.map(renderItem)}
