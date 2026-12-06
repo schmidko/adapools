@@ -1,0 +1,8 @@
+services:
+  frontend:
+    networks:
+      - adapools-snapshot-target-net
+
+networks:
+  adapools-snapshot-target-net:
+    external: true

@@ -1,6 +1,6 @@
 import { serializeDocument } from './serializers.js';
 
-export const registerMetricsRoutes = ({ app, collections }) => {
+export const registerMetricsRoutes = ({ app, collections, readPoolBalance }) => {
   app.get('/api/cardano/metrics', async (req, res) => {
     try {
       const metrics = await collections.cardanoMetrics.findOne({ _id: 'current' });
@@ -21,14 +21,17 @@ export const registerMetricsRoutes = ({ app, collections }) => {
         return;
       }
 
-      const lifetimeBlocks = Number.isFinite(Number(metrics.lifetime_blocks))
-        ? Number(metrics.lifetime_blocks)
-        : await collections.blocks.countDocuments({
-          'pool.bech32_pool_id': req.params.poolId
-        });
+      const { verified_snapshot_balance: verifiedBalance, ...publicMetrics } = metrics;
+      const [lifetimeBlocks, snapshotBalance] = await Promise.all([
+        Number.isFinite(Number(metrics.lifetime_blocks))
+          ? Number(metrics.lifetime_blocks)
+          : collections.blocks.countDocuments({ 'pool.bech32_pool_id': req.params.poolId }),
+        readPoolBalance ? readPoolBalance(req.params.poolId, verifiedBalance) : null
+      ]);
 
       res.json(serializeDocument({
-        ...metrics,
+        ...publicMetrics,
+        ...snapshotBalance,
         lifetime_blocks: lifetimeBlocks,
         total_blocks: lifetimeBlocks
       }));

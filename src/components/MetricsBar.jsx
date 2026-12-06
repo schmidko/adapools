@@ -22,6 +22,15 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
   const epochMetrics = type === 'pool' ? epoch : metrics;
   const updatedAt = Date.parse(metrics.updated_at);
   const staleMetrics = !Number.isFinite(updatedAt) || Date.now() - updatedAt > 24 * 60 * 60 * 1000;
+  const balanceUpdatedAt = Date.parse(metrics.current_balance_updated_at);
+  const balanceDate = Number.isFinite(balanceUpdatedAt) ? new Date(balanceUpdatedAt).toLocaleString() : null;
+  const balanceStatus = metrics.current_balance_status;
+  const balanceNotice = balanceStatus === 'stale'
+    ? `Stale · Last verified data from ${balanceDate}`
+    : balanceStatus === 'unavailable' ? 'Awaiting a verified balance' : null;
+  const balanceDescription = balanceStatus
+    ? 'Unspent ADA and unwithdrawn staking rewards for registered stake addresses with a current delegation to this pool.'
+    : 'Confirmed unspent ADA and unwithdrawn staking rewards for addresses currently delegated to this pool.';
 
   const items = type === 'pool'
     ? [
@@ -46,8 +55,9 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
       },
     {
       label: 'Current balance',
-      value: formatAda(metrics.current_balance_lovelace, 0),
-      description: 'Confirmed unspent ADA and unwithdrawn staking rewards for addresses currently delegated to this pool. Updates after indexed blocks.'
+      value: balanceStatus === 'unavailable' ? '—' : formatAda(metrics.current_balance_lovelace, 0),
+      description: `${balanceDescription} ${balanceDate ? `Data as of ${balanceDate}.` : 'Update time unavailable.'}`,
+      notice: balanceNotice
     },
     {
       label: 'Current stake',
@@ -56,7 +66,7 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
     }
   ];
 
-  const renderItem = ({ label, value, variant, href, description }) => {
+  const renderItem = ({ label, value, variant, href, description, notice }) => {
     const slotClassName = `metric-card-slot${variant ? ` metric-card-${variant}` : ''}`;
     const title = description ? <Tooltip title={description}>{label}</Tooltip> : label;
     const card = (
@@ -65,6 +75,7 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
           title={href ? <>{title} <LinkOutlined className="metric-card-link-icon" /></> : title}
           value={value || '-'}
         />
+        {notice && <Typography.Text type="warning">{notice}</Typography.Text>}
       </Card>
     );
     return href

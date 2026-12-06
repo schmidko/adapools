@@ -12,5 +12,13 @@ ADAPOOLS_WS_POLL_INTERVAL_MS=3000
 POOL_ADS_ENABLED=false
 # Required only when POOL_ADS_ENABLED=true. Never expose these values to the browser.
 POOL_ADS_PAYMENT_ADDRESS=
-# Internal db-sync connection for server-side payment verification.
+# Internal db-sync connection for payment and snapshot checkpoint verification.
 ADAPOOLS_DATABASE_URL=
+# Select a confirmed snapshot version to use the calculated pool balances.
+ADAPOOLS_POOL_SNAPSHOT_VERSION_ID=
+# Read-only connection to the separate snapshot target.
+ADAPOOLS_POOL_SNAPSHOT_DATABASE_URL=
+# Maximum age of the confirmed block, in milliseconds.
+ADAPOOLS_POOL_SNAPSHOT_MAX_AGE_MS=
+# Maximum age of the reward observation. Defaults to the block age limit.
+ADAPOOLS_POOL_SNAPSHOT_REWARD_MAX_AGE_MS=

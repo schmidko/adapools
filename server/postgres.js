@@ -1,6 +1,6 @@
 import pg from 'pg';
 
-const getConnectionString = () => String(
+export const getConnectionString = () => String(
   process.env.ADAPOOLS_DATABASE_URL || process.env.DATABASE_URL || ''
 ).trim();
 

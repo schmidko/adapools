@@ -6,7 +6,10 @@ import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
 import { createMongo } from './mongo.js';
-import { createPostgres } from './postgres.js';
+import { createPostgres, getConnectionString } from './postgres.js';
+import {
+  createPoolBalanceReader, createSnapshotPostgres, isPoolSnapshotVersion, readCachedPoolBalance
+} from './poolSnapshot.js';
 import { registerBlockRoutes } from './blockModule.js';
 import { registerMetricsRoutes } from './metricsModule.js';
 import { registerPoolRoutes } from './poolModule.js';
@@ -33,13 +36,32 @@ app.use((req, res, next) => {
 
 const mongo = await createMongo();
 const postgres = createPostgres();
+const snapshotVersion = process.env.ADAPOOLS_POOL_SNAPSHOT_VERSION_ID?.trim().toLowerCase();
+const snapshotUrl = process.env.ADAPOOLS_POOL_SNAPSHOT_DATABASE_URL?.trim();
+const chainUrl = getConnectionString();
+const snapshotMaxAgeMs = Number(process.env.ADAPOOLS_POOL_SNAPSHOT_MAX_AGE_MS);
+const rewardMaxAgeMs = Number(process.env.ADAPOOLS_POOL_SNAPSHOT_REWARD_MAX_AGE_MS || snapshotMaxAgeMs);
+const snapshotPool = isPoolSnapshotVersion(snapshotVersion) && snapshotUrl && chainUrl && snapshotUrl !== chainUrl &&
+  [snapshotMaxAgeMs, rewardMaxAgeMs].every((age) => Number.isSafeInteger(age) && age > 0)
+  ? createSnapshotPostgres(snapshotUrl)
+  : null;
+if (snapshotVersion && !snapshotPool) {
+  console.warn('[adapools] Snapshot balances require a version UUID, separate database connections and positive age limits');
+}
+const snapshotChain = snapshotPool ? createSnapshotPostgres(chainUrl) : null;
+const readPoolBalance = snapshotPool
+  ? createPoolBalanceReader({
+    target: snapshotPool, chain: snapshotChain, poolMetrics: mongo.collections.poolMetrics,
+    versionId: snapshotVersion, maxAgeMs: snapshotMaxAgeMs, rewardMaxAgeMs
+  })
+  : snapshotVersion ? (_poolId, cached) => readCachedPoolBalance(snapshotVersion, cached) : undefined;
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, service: 'adapools', mongo: true });
 });
 
 registerBlockRoutes({ app, collections: mongo.collections });
-registerMetricsRoutes({ app, collections: mongo.collections });
+registerMetricsRoutes({ app, collections: mongo.collections, readPoolBalance });
 registerPoolRoutes({ app, collections: mongo.collections, postgres });
 registerPoolAdRoutes({ app, collections: mongo.collections, postgres });
 
@@ -66,6 +88,8 @@ const shutdown = async () => {
   await closeWebSocket();
   await mongo.client.close().catch(() => {});
   await postgres.close().catch(() => {});
+  await snapshotPool?.end().catch(() => {});
+  await snapshotChain?.end().catch(() => {});
   server.close(() => process.exit(0));
 };
 

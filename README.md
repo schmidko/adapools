@@ -660,6 +660,28 @@ Expected server files:
 The env file should contain at least the MongoDB connection and CORS. If MongoDB
 runs on the Docker host, `MONGO_HOST=host.docker.internal` is expected.
 
+### Current pool balance from a snapshot
+
+Set `ADAPOOLS_POOL_SNAPSHOT_VERSION_ID` to select the confirmed base whose
+deltas the snapshot worker is updating. Give the API read-only connections to
+the snapshot target and db-sync via `ADAPOOLS_POOL_SNAPSHOT_DATABASE_URL` and
+`ADAPOOLS_DATABASE_URL`. Set `ADAPOOLS_POOL_SNAPSHOT_MAX_AGE_MS` to the
+maximum confirmed block age. The same limit applies to the reward observation
+unless `ADAPOOLS_POOL_SNAPSHOT_REWARD_MAX_AGE_MS` is set.
+
+On the snapshot host, add
+`COMPOSE_FILE=docker-compose.yml:docker-compose.snapshot.yml` to the root
+`.env` used by Docker Compose. The override connects the API to the separate
+snapshot network defined on that host.
+
+The pool metrics API verifies the base, block and reward checkpoints against
+db-sync before returning the calculated balance. It stores the most recent
+verified balance in the pool metrics document. If a checkpoint is too old or
+cannot be verified, the API reports a stale balance using that last verified
+value and its original data timestamp. If no balance has been verified for
+the selected version, the UI shows that the balance is unavailable. The
+Delegators card continues to use the active epoch data.
+
 ## Pool Header Ads
 
 The optional pool ads consist of two header slots. Free slots show self-promotion;
