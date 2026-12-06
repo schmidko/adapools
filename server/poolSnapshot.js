@@ -37,6 +37,19 @@ const currentDelegatorsSql = `
     SELECT p.delegated_addresses::int AS total,
       (p.utxo_lovelace + p.rewards_lovelace) AS total_lovelace, ${checkpointColumns}
     ${verifiedPoolSql}
+  ),
+  candidates AS (
+    (SELECT stake_address, balance_lovelace
+     FROM pool_snapshot.calculated_pool_delegators
+     WHERE version_id = $2 AND pool_id = $1 AND NOT from_delta
+     ORDER BY balance_lovelace DESC, stake_address COLLATE "C"
+     LIMIT ($3::int + $4::int))
+    UNION ALL
+    (SELECT stake_address, balance_lovelace
+     FROM pool_snapshot.calculated_pool_delegators
+     WHERE version_id = $2 AND pool_id = $1 AND from_delta
+     ORDER BY balance_lovelace DESC, stake_address COLLATE "C"
+     LIMIT ($3::int + $4::int))
   )
   SELECT pool.*, entries.delegators
   FROM pool
@@ -47,10 +60,9 @@ const currentDelegatorsSql = `
       'pool_share_percent', (page.balance_lovelace * 100 / NULLIF(pool.total_lovelace, 0))::text
     ) ORDER BY page.balance_lovelace DESC, page.stake_address COLLATE "C"), '[]'::jsonb) AS delegators
     FROM (
-      SELECT s.stake_address, s.balance_lovelace
-      FROM pool_snapshot.calculated_pool_delegators s
-      WHERE s.version_id = $2 AND s.pool_id = $1
-      ORDER BY s.balance_lovelace DESC, s.stake_address COLLATE "C"
+      SELECT stake_address, balance_lovelace
+      FROM candidates
+      ORDER BY balance_lovelace DESC, stake_address COLLATE "C"
       LIMIT $3 OFFSET $4
     ) page
   ) entries`;
@@ -67,10 +79,10 @@ const livePreviewBalanceSql = `
       WHERE b.version_id = v.id AND b.sealed
         AND b.phase IN ('addresses', 'utxos', 'balances', 'pools', 'aggregates'))`;
 
-export const createSnapshotPostgres = (connectionString) => {
+export const createSnapshotPostgres = (connectionString, { statementTimeout = 1000 } = {}) => {
   const pool = new pg.Pool({
     connectionString, max: 2, connectionTimeoutMillis: 1000,
-    statement_timeout: 1000, query_timeout: 1500,
+    statement_timeout: statementTimeout, query_timeout: statementTimeout + 500,
     options: '-c default_transaction_read_only=on'
   });
   pool.on('error', (error) => console.warn('[adapools] Idle snapshot database connection failed', error.code || error.name));

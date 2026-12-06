@@ -55,8 +55,9 @@ const readPoolBalance = snapshotPool
     versionId: snapshotVersion, maxAgeMs: snapshotMaxAgeMs, rewardMaxAgeMs
   })
   : snapshotVersion ? (_poolId, cached) => readCachedPoolBalance(snapshotVersion, cached) : undefined;
-const readCurrentDelegators = snapshotPool ? createCurrentDelegatorsReader({
-  target: snapshotPool, chain: snapshotChain, versionId: snapshotVersion,
+const delegatorsPool = snapshotPool ? createSnapshotPostgres(snapshotUrl, { statementTimeout: 3500 }) : null;
+const readCurrentDelegators = delegatorsPool ? createCurrentDelegatorsReader({
+  target: delegatorsPool, chain: snapshotChain, versionId: snapshotVersion,
   maxAgeMs: snapshotMaxAgeMs, rewardMaxAgeMs
 }) : undefined;
 
@@ -93,6 +94,7 @@ const shutdown = async () => {
   await mongo.client.close().catch(() => {});
   await postgres.close().catch(() => {});
   await snapshotPool?.end().catch(() => {});
+  await delegatorsPool?.end().catch(() => {});
   await snapshotChain?.end().catch(() => {});
   server.close(() => process.exit(0));
 };
