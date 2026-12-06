@@ -947,6 +947,29 @@ button.pool-ad-tile {
   text-overflow: ellipsis;
 }
 
+.metric-balance-breakdown {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.metric-balance-breakdown > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.metric-balance-breakdown dt {
+  color: var(--tile-muted);
+}
+
+.metric-balance-breakdown dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .metrics-grid-pool {
   grid-template-columns: repeat(12, minmax(0, 1fr));
 }

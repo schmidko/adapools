@@ -8,7 +8,7 @@ import cors from 'cors';
 import { createMongo } from './mongo.js';
 import { createPostgres, getConnectionString } from './postgres.js';
 import {
-  createPoolBalanceReader, createSnapshotPostgres, isPoolSnapshotVersion, readCachedPoolBalance
+  createCurrentDelegatorsReader, createPoolBalanceReader, createSnapshotPostgres, isPoolSnapshotVersion, readCachedPoolBalance
 } from './poolSnapshot.js';
 import { registerBlockRoutes } from './blockModule.js';
 import { registerMetricsRoutes } from './metricsModule.js';
@@ -55,6 +55,10 @@ const readPoolBalance = snapshotPool
     versionId: snapshotVersion, maxAgeMs: snapshotMaxAgeMs, rewardMaxAgeMs
   })
   : snapshotVersion ? (_poolId, cached) => readCachedPoolBalance(snapshotVersion, cached) : undefined;
+const readCurrentDelegators = snapshotPool ? createCurrentDelegatorsReader({
+  target: snapshotPool, chain: snapshotChain, versionId: snapshotVersion,
+  maxAgeMs: snapshotMaxAgeMs, rewardMaxAgeMs
+}) : undefined;
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, service: 'adapools', mongo: true });
@@ -62,7 +66,7 @@ app.get('/api/health', (req, res) => {
 
 registerBlockRoutes({ app, collections: mongo.collections });
 registerMetricsRoutes({ app, collections: mongo.collections, readPoolBalance });
-registerPoolRoutes({ app, collections: mongo.collections, postgres });
+registerPoolRoutes({ app, collections: mongo.collections, postgres, readCurrentDelegators });
 registerPoolAdRoutes({ app, collections: mongo.collections, postgres });
 
 const distDir = path.resolve(__dirname, '../dist');

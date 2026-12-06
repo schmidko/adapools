@@ -682,6 +682,14 @@ value and its original data timestamp. If no balance has been verified for
 the selected version, the UI shows that the balance is unavailable. The
 Delegators card continues to use the active epoch data.
 
+For the **Current delegations** view, apply
+`sql/pool-snapshot-delegators-v1.sql` from `adablox-workers` on the snapshot
+target with `psql -v ON_ERROR_STOP=1 -f` before updating the website. Grant
+`SELECT` on `pool_snapshot.calculated_pool_delegators` to the AdaPools
+snapshot reader. The list shows registered stake addresses with a valid
+delegation, including addresses without UTXOs. It ranks them by unspent ADA
+plus unwithdrawn rewards and displays the verified snapshot checkpoint.
+
 ## Pool Header Ads
 
 The optional pool ads consist of two header slots. Free slots show self-promotion;

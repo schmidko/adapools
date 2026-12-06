@@ -1,5 +1,5 @@
-const fetchJson = async (url) => {
-  const response = await fetch(url);
+const fetchJson = async (url, signal) => {
+  const response = await fetch(url, { signal });
   if (!response.ok) {
     throw new Error(`Request failed: ${response.status}`);
   }
@@ -36,8 +36,9 @@ export const api = {
     return fetchJson(`/api/pools/${encodeURIComponent(poolId)}/timeline?${params.toString()}`);
   },
   getPoolRecentBlocks: (poolId) => fetchJson(`/api/pools/${encodeURIComponent(poolId)}/recent-blocks`),
-  getPoolDelegators: (poolId, { page = 1, limit = 50 } = {}) => fetchJson(
-    `/api/pools/${encodeURIComponent(poolId)}/delegators?${new URLSearchParams({ page: String(page), limit: String(limit) }).toString()}`
+  getPoolDelegators: (poolId, { page = 1, limit = 50, current = false, signal } = {}) => fetchJson(
+    `/api/pools/${encodeURIComponent(poolId)}/${current ? 'current-delegators' : 'delegators'}?${new URLSearchParams({ page, limit })}`,
+    signal
   ),
   getRetiredPools: () => fetchJson('/api/pools/retired'),
   getPoolSearchIndex: () => fetchJson('/api/pools/search-index'),

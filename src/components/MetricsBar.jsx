@@ -31,6 +31,19 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
   const balanceDescription = balanceStatus
     ? 'Unspent ADA and unwithdrawn staking rewards for registered stake addresses with a current delegation to this pool.'
     : 'Confirmed unspent ADA and unwithdrawn staking rewards for addresses currently delegated to this pool.';
+  const {current_balance_utxo_lovelace: balanceUtxo, current_balance_rewards_lovelace: balanceRewards} = metrics;
+  const balanceBreakdown = balanceStatus !== 'unavailable' && balanceUtxo != null && balanceRewards != null && (
+    <dl className="metric-balance-breakdown">
+      <div>
+        <dt>Unspent ADA (UTXO)</dt>
+        <dd>{formatAda(balanceUtxo, 6)}</dd>
+      </div>
+      <div>
+        <dt>Unwithdrawn rewards</dt>
+        <dd>{formatAda(balanceRewards, 6)}</dd>
+      </div>
+    </dl>
+  );
 
   const items = type === 'pool'
     ? [
@@ -57,6 +70,7 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
       label: 'Current balance',
       value: balanceStatus === 'unavailable' ? '—' : formatAda(metrics.current_balance_lovelace, 0),
       description: `${balanceDescription} ${balanceDate ? `Data as of ${balanceDate}.` : 'Update time unavailable.'}`,
+      details: balanceBreakdown,
       notice: balanceNotice
     },
     {
@@ -66,7 +80,7 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
     }
   ];
 
-  const renderItem = ({ label, value, variant, href, description, notice }) => {
+  const renderItem = ({ label, value, variant, href, description, details, notice }) => {
     const slotClassName = `metric-card-slot${variant ? ` metric-card-${variant}` : ''}`;
     const title = description ? <Tooltip title={description}>{label}</Tooltip> : label;
     const card = (
@@ -75,6 +89,7 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
           title={href ? <>{title} <LinkOutlined className="metric-card-link-icon" /></> : title}
           value={value || '-'}
         />
+        {details}
         {notice && <Typography.Text type="warning">{notice}</Typography.Text>}
       </Card>
     );

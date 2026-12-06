@@ -308,10 +308,10 @@ export const registerSeoRoutes = async ({ app, collections, distDir }) => {
       const label = pool.ticker || pool.name || pool.bech32_pool_id;
       sendPage(res, {
         title: `Delegators | ${label} | adapools.xyz`,
-        description: `Current delegators for Cardano stake pool ${label}, ranked by delegated stake.`,
+        description: `Delegators for Cardano stake pool ${label} in the active epoch and at the latest verified block.`,
         path: req.path,
         noIndex: true,
-        bodyHtml: `<section class="pool-server-summary"><div class="pool-server-summary-inner"><h1>Pool delegators</h1><p>Current delegators for ${escapeHtml(label)}. This live table is available in the application.</p></div></section>`
+        bodyHtml: `<section class="pool-server-summary"><div class="pool-server-summary-inner"><h1>Pool delegators</h1><p>Delegators for ${escapeHtml(label)}.</p></div></section>`
       });
     } catch (error) {
       console.error('[adapools] Failed to render pool delegators SEO page:', error);

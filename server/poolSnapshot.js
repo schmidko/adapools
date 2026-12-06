@@ -7,10 +7,10 @@ const balanceColumns = `(p.utxo_lovelace + p.rewards_lovelace)::text AS lovelace
 
 export const isPoolSnapshotVersion = (value) => uuid.test(value || '');
 
-const calculatedBalanceSql = `
-  SELECT (p.utxo_lovelace + p.rewards_lovelace)::text AS lovelace, p.addresses_with_utxo::int AS delegators,
-    v.anchor_height::text, v.anchor_hash, p.block_height::text, p.block_hash, p.observed_at,
-    d.reward_height::text, d.reward_hash, d.reward_observed_at
+const checkpointColumns = `v.anchor_height::text, v.anchor_hash, p.block_height::text, p.block_hash, p.observed_at,
+  d.reward_height::text, d.reward_hash, d.reward_observed_at`;
+
+const verifiedPoolSql = `
   FROM pool_snapshot.calculated_pool_balances p
   JOIN pool_snapshot.versions v ON v.id = p.version_id
   JOIN pool_snapshot.delta_checkpoints d ON d.version_id = p.version_id
@@ -26,6 +26,34 @@ const calculatedBalanceSql = `
     AND 5 = (SELECT COUNT(*) FROM pool_snapshot.build_progress b
       WHERE b.version_id = v.id AND b.sealed
         AND b.phase IN ('addresses', 'utxos', 'balances', 'pools', 'aggregates'))`;
+
+const calculatedBalanceSql = `
+  SELECT (p.utxo_lovelace + p.rewards_lovelace)::text AS lovelace, p.addresses_with_utxo::int AS delegators,
+    p.utxo_lovelace::text, p.rewards_lovelace::text, ${checkpointColumns}
+  ${verifiedPoolSql}`;
+
+const currentDelegatorsSql = `
+  WITH pool AS (
+    SELECT p.delegated_addresses::int AS total,
+      (p.utxo_lovelace + p.rewards_lovelace) AS total_lovelace, ${checkpointColumns}
+    ${verifiedPoolSql}
+  )
+  SELECT pool.*, entries.delegators
+  FROM pool
+  CROSS JOIN LATERAL (
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'stake_address', page.stake_address,
+      'balance_lovelace', page.balance_lovelace::text,
+      'pool_share_percent', (page.balance_lovelace * 100 / NULLIF(pool.total_lovelace, 0))::text
+    ) ORDER BY page.balance_lovelace DESC, page.stake_address COLLATE "C"), '[]'::jsonb) AS delegators
+    FROM (
+      SELECT s.stake_address, s.balance_lovelace
+      FROM pool_snapshot.calculated_pool_delegators s
+      WHERE s.version_id = $2 AND s.pool_id = $1
+      ORDER BY s.balance_lovelace DESC, s.stake_address COLLATE "C"
+      LIMIT $3 OFFSET $4
+    ) page
+  ) entries`;
 
 const livePreviewBalanceSql = `
   SELECT ${balanceColumns}
@@ -59,6 +87,8 @@ const timeOf = (value) => value == null ? NaN : new Date(value).getTime();
 
 const balanceResponse = (balance, status) => ({
   current_balance_lovelace: balance?.lovelace ?? null,
+  current_balance_utxo_lovelace: balance?.utxoLovelace ?? null,
+  current_balance_rewards_lovelace: balance?.rewardsLovelace ?? null,
   current_balance_numeric: balance ? Number(balance.lovelace) : null,
   current_balance_delegators: balance?.delegators ?? null,
   current_balance_updated_at: balance?.updatedAt ?? null,
@@ -72,9 +102,7 @@ export const readCachedPoolBalance = (versionId, balance) => {
   return balanceResponse(cached, cached ? 'stale' : 'unavailable');
 };
 
-const readVerifiedBalance = async (target, chain, poolId, versionId, now) => {
-  const { rows: [balance] } = await target.query(calculatedBalanceSql, [poolId, versionId]);
-  if (!balance) return null;
+const verifyBalanceCheckpoint = async (chain, balance, now) => {
   const points = [
     [balance.anchor_height, balance.anchor_hash],
     [balance.block_height, balance.block_hash],
@@ -95,13 +123,39 @@ const readVerifiedBalance = async (target, chain, poolId, versionId, now) => {
   if ([blockTime, rewardBlockTime, rewardObservedAt, observedAt].some((time) => !Number.isFinite(time) || time > checkedAt) ||
       blockTime > observedAt || rewardBlockTime > rewardObservedAt || rewardObservedAt > observedAt) return null;
 
-  const rewardTime = Math.min(rewardObservedAt, rewardBlockTime);
+  return { blockTime, rewardTime: Math.min(rewardObservedAt, rewardBlockTime), observedAt };
+};
+
+const readVerifiedBalance = async (target, chain, poolId, versionId, now) => {
+  const { rows: [balance] } = await target.query(calculatedBalanceSql, [poolId, versionId]);
+  const checkpoint = balance && await verifyBalanceCheckpoint(chain, balance, now);
+  if (!checkpoint) return null;
+  const { blockTime, rewardTime, observedAt } = checkpoint;
   return {
     versionId, blockHeight: balance.block_height, blockHash: balance.block_hash, rewardHash: balance.reward_hash,
-    lovelace: balance.lovelace, delegators: balance.delegators, observedAt: new Date(observedAt),
+    lovelace: balance.lovelace, utxoLovelace: balance.utxo_lovelace, rewardsLovelace: balance.rewards_lovelace,
+    delegators: balance.delegators, observedAt: new Date(observedAt),
     blockTime: new Date(blockTime), rewardTime: new Date(rewardTime), updatedAt: new Date(Math.min(blockTime, rewardTime))
   };
 };
+
+export const createCurrentDelegatorsReader = ({ target, chain, versionId, maxAgeMs, rewardMaxAgeMs, now = Date.now }) =>
+  async (poolId, { page, limit }) => {
+    const offset = (page - 1) * limit;
+    const { rows: [pool] } = await target.query(currentDelegatorsSql, [poolId, versionId, limit, offset]);
+    if (!pool || pool.delegators.length !== Math.max(0, Math.min(limit, pool.total - offset))) return null;
+    const checkpoint = await verifyBalanceCheckpoint(chain, pool, now);
+    if (!checkpoint) return null;
+    const { blockTime, rewardTime } = checkpoint;
+    const checkedAt = now();
+    const fresh = checkedAt - blockTime <= maxAgeMs && checkedAt - rewardTime <= rewardMaxAgeMs;
+    return {
+      delegators: pool.delegators.map((row, index) => ({ ...row, rank: offset + index + 1 })),
+      total: pool.total, page, limit, snapshot_block: pool.block_height,
+      updated_at: new Date(Math.min(blockTime, rewardTime)),
+      status: fresh ? 'fresh' : 'stale'
+    };
+  };
 
 export const createPoolBalanceReader = ({
   target, chain, poolMetrics, versionId, maxAgeMs, rewardMaxAgeMs = maxAgeMs, now = Date.now
@@ -127,14 +181,27 @@ export const createPoolBalanceReader = ({
     if (!balance) return fallback();
 
     const cachedAt = cachedBalance?.versionId === versionId ? timeOf(cachedBalance.observedAt) : NaN;
-    if (cachedAt > balance.observedAt.getTime()) return fallback();
-    if (!Number.isFinite(cachedAt) || cachedAt < balance.observedAt.getTime()) {
+    const observedAt = balance.observedAt.getTime();
+    if (cachedAt > observedAt) return fallback();
+    const needsBreakdown = cachedAt === observedAt && (cachedBalance.utxoLovelace == null || cachedBalance.rewardsLovelace == null);
+    if (!Number.isFinite(cachedAt) || cachedAt < observedAt || needsBreakdown) {
       try {
         await poolMetrics.updateOne({
           bech32_pool_id: poolId,
           $or: [
             { 'verified_snapshot_balance.observedAt': { $exists: false } },
-            { 'verified_snapshot_balance.observedAt': { $lt: balance.observedAt } }
+            { 'verified_snapshot_balance.observedAt': { $lt: balance.observedAt } },
+            {
+              'verified_snapshot_balance.versionId': versionId,
+              'verified_snapshot_balance.observedAt': balance.observedAt,
+              'verified_snapshot_balance.blockHash': balance.blockHash,
+              'verified_snapshot_balance.rewardHash': balance.rewardHash,
+              'verified_snapshot_balance.lovelace': balance.lovelace,
+              $or: [
+                { 'verified_snapshot_balance.utxoLovelace': null },
+                { 'verified_snapshot_balance.rewardsLovelace': null }
+              ]
+            }
           ]
         }, { $set: { verified_snapshot_balance: balance } }, { timeoutMS: 1000 });
       } catch (error) {

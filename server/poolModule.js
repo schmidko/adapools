@@ -122,7 +122,7 @@ const buildDiscoveryQuery = (query) => {
   return filters.length === 1 ? filters[0] : { $and: filters };
 };
 
-export const registerPoolRoutes = ({ app, collections, postgres }) => {
+export const registerPoolRoutes = ({ app, collections, postgres, readCurrentDelegators }) => {
   app.get('/api/pools/retired', async (req, res) => {
     try {
       res.json(await fetchRetiredPools(collections));
@@ -197,6 +197,20 @@ export const registerPoolRoutes = ({ app, collections, postgres }) => {
       console.error('[adapools] Failed to load pool delegators:', error);
       res.status(500).json({ error: 'failed_to_load_pool_delegators' });
     }
+  });
+
+  app.get('/api/pools/:poolId/current-delegators', async (req, res) => {
+    const page = parsePage(req.query.page, 1, 10_000);
+    const limit = parsePage(req.query.limit, 50, 100);
+    try {
+      const result = await readCurrentDelegators?.(req.params.poolId, { page, limit });
+      if (result) {
+        return res.json(result);
+      }
+    } catch (error) {
+      console.warn('[adapools] Current delegators unavailable:', error.code || error.name);
+    }
+    return res.status(503).json({ error: 'current_delegators_unavailable' });
   });
 
   app.get('/api/pools/discover', async (req, res) => {
