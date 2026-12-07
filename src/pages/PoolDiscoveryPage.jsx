@@ -1,42 +1,41 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { Avatar, Button, Input, InputNumber, Select, Table, Tag, Typography } from 'antd';
 import { api } from '../api/client.js';
 import PoolAdsBanner from '../components/PoolAdsBanner.jsx';
 import Seo from '../components/Seo.jsx';
+import { DISCOVERY_DEFAULTS, DISCOVERY_FILTERS, discoveryPagePath, getDiscoverySeo } from '../utils/discovery.js';
 import { compactPoolId, formatAda, formatNumber, formatPercent } from '../utils/format.js';
-
-const DEFAULT_PARAMS = {
-  page: '1',
-  limit: '50',
-  sortBy: 'active_stake',
-  sortOrder: 'desc'
-};
-
-const FILTER_KEYS = [
-  'search', 'status', 'minStake', 'maxStake', 'minDelegators', 'maxDelegators',
-  'minBlocks', 'maxBlocks', 'minMargin', 'maxMargin', 'minSaturation',
-  'maxSaturation', 'minFixedCost', 'maxFixedCost', 'minPledge', 'maxPledge',
-  'registeredAfter', 'registeredBefore'
-];
+import NotFoundPage from './NotFoundPage.jsx';
 
 const getParams = (searchParams) => ({
-  ...DEFAULT_PARAMS,
+  ...DISCOVERY_DEFAULTS,
   ...Object.fromEntries([...searchParams.entries()].filter(([, value]) => value !== ''))
 });
+
+const readInitialDiscovery = () => {
+  const data = typeof document === 'undefined' ? null : document.getElementById('discovery-page-data');
+  return data ? JSON.parse(data.textContent) : null;
+};
 
 const PoolDiscoveryPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryString = searchParams.toString();
   const params = useMemo(() => getParams(new URLSearchParams(queryString)), [queryString]);
+  const seo = getDiscoverySeo(searchParams);
   const [inputSearch, setInputSearch] = useState(params.search || '');
-  const [result, setResult] = useState({ pools: [], total: 0 });
-  const [loading, setLoading] = useState(true);
+  const [initial] = useState(readInitialDiscovery);
+  const initialQuery = useRef(initial ? queryString : null);
+  const [result, setResult] = useState(initial || { pools: [], total: 0 });
+  const [loading, setLoading] = useState(!initial);
 
   useEffect(() => setInputSearch(params.search || ''), [params.search]);
 
   useEffect(() => {
+    document.getElementById('discovery-page-data')?.remove();
+    if (initialQuery.current === queryString || (!seo.page && !seo.variant)) return;
+    initialQuery.current = null;
     let mounted = true;
     setLoading(true);
     api.getPoolDiscovery(params)
@@ -53,7 +52,7 @@ const PoolDiscoveryPage = () => {
     return () => {
       mounted = false;
     };
-  }, [params]);
+  }, [params, queryString, seo.page, seo.variant]);
 
   const updateParams = (updates, resetPage = true) => {
     const next = new URLSearchParams(searchParams);
@@ -67,7 +66,7 @@ const PoolDiscoveryPage = () => {
 
   const resetFilters = () => {
     setInputSearch('');
-    setSearchParams(DEFAULT_PARAMS);
+    setSearchParams(DISCOVERY_DEFAULTS);
   };
 
   const sortOrder = params.sortOrder === 'asc' ? 'ascend' : 'descend';
@@ -185,12 +184,12 @@ const PoolDiscoveryPage = () => {
     }
   ];
 
-  const handleTableChange = (pagination, _, sorter) => {
+  const handleTableChange = (pagination, _, sorter, { action }) => {
     const nextSort = Array.isArray(sorter) ? sorter[0] : sorter;
-    if (nextSort?.order) {
+    if (action === 'sort') {
       updateParams({
-        sortBy: nextSort.columnKey || 'active_stake',
-        sortOrder: nextSort.order === 'ascend' ? 'asc' : 'desc'
+        sortBy: nextSort?.order ? nextSort.columnKey : DISCOVERY_DEFAULTS.sortBy,
+        sortOrder: nextSort?.order === 'ascend' ? 'asc' : 'desc'
       });
       return;
     }
@@ -199,15 +198,29 @@ const PoolDiscoveryPage = () => {
     }
   };
 
-  const hasFilters = FILTER_KEYS.some((key) => params[key]);
+  const hasFilters = DISCOVERY_FILTERS.some((key) => params[key]);
+  const lastPage = Math.max(1, Math.ceil(result.total / Number(DISCOVERY_DEFAULTS.limit)));
+  const notFound = !seo.variant && (!seo.page || (!loading && result.page === seo.page && seo.page > lastPage));
+  const renderPageLink = (page, type, element) => {
+    if (seo.variant || !['page', 'prev', 'next'].includes(type) ||
+        page < 1 || page > lastPage || (type !== 'page' && page === seo.page)) return element;
+    return (
+      <Link
+        to={discoveryPagePath(page)}
+        onClick={(event) => event.stopPropagation()}
+        aria-label={type === 'page' ? `Page ${page}` : type === 'prev' ? 'Previous page' : 'Next page'}
+        aria-current={page === seo.page ? 'page' : undefined}
+        className={type === 'page' ? undefined : 'ant-pagination-item-link'}
+      >
+        {type === 'page' ? page : element.props.children}
+      </Link>
+    );
+  };
+  if (notFound) return <><Seo {...seo} noIndex /><NotFoundPage /></>;
 
   return (
     <section className="page-stack pool-discovery-page">
-      <Seo
-        title="Compare Cardano Stake Pools: Fees, Saturation & Blocks | adapools.xyz"
-        description="Find and compare Cardano stake pools by stake, saturation, margin, pledge, delegators, blocks and registration date."
-        path="/discover"
-      />
+      <Seo {...seo} />
       <div className="page-heading-with-ads discovery-heading">
         <div>
           <Typography.Title level={1}>Compare Cardano stake pools</Typography.Title>
@@ -282,6 +295,7 @@ const PoolDiscoveryPage = () => {
           total: result.total,
           showSizeChanger: true,
           pageSizeOptions: [25, 50, 100],
+          itemRender: renderPageLink,
           showTotal: (total, range) => `${range[0]}-${range[1]} of ${total}`
         }}
       />

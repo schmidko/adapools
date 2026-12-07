@@ -1,5 +1,7 @@
 import { readFile } from 'fs/promises';
 import path from 'path';
+import { discoveryPagePath, getDiscoverySeo } from '../src/utils/discovery.js';
+import { readPoolDiscovery } from './poolModule.js';
 
 const SITE_URL = 'https://adapools.xyz';
 const SITEMAP_CACHE_MS = 15 * 60 * 1000;
@@ -79,7 +81,7 @@ const renderHtml = (template, { title, description, path: pagePath, image = '/so
     const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
     html = html.replace('</head>', `  <script id="page-json-ld" type="application/ld+json">${json}</script>\n</head>`);
   }
-  if (bodyHtml) html = html.replace('<div id="root"></div>', `<div id="root"></div>\n${bodyHtml}`);
+  if (bodyHtml) html = html.replace('<div id="root"></div>', () => `<div id="root"></div>\n${bodyHtml}`);
   return html;
 };
 
@@ -163,6 +165,30 @@ const sitemapUrl = (loc, lastmod) => [
 const renderHubIntro = (heading, text, link) => `<section class="seo-hub-intro"><h1>${heading}</h1><p>${text}</p>${link ? `<a class="discovery-guide-link" href="${link.href}">${link.label}</a>` : ''}</section>`;
 const renderGuidePreview = (heading, text) => `<article class="seo-hub-intro"><h1>${heading}</h1><p>${text}</p></article>`;
 
+const renderDiscovery = (intro, result) => {
+  const { pools, page, total, limit } = result;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const rows = pools.map((pool) => {
+    const label = pool.ticker && pool.name && pool.ticker !== pool.name
+      ? `${pool.ticker} · ${pool.name}`
+      : pool.name || pool.ticker || pool.pool_id;
+    return `<li><a href="/pool/${escapeHtml(encodeURIComponent(pool.pool_id))}">${escapeHtml(label)}</a> · ${formatAda(pool.active_stake_lovelace)}</li>`;
+  }).join('\n');
+  const data = JSON.stringify(result).replace(/</g, '\\u003c');
+  return `<section class="pool-server-summary">
+  <div class="pool-server-summary-inner">
+    ${intro}
+    ${rows ? `<ol start="${(page - 1) * limit + 1}">${rows}</ol>` : ''}
+    ${totalPages > 1 ? `<nav class="discovery-server-pagination" aria-label="Pool results pages">
+      ${page > 1 ? `<a href="${discoveryPagePath(page - 1)}">Previous page</a>` : ''}
+      <span>Page ${page} of ${totalPages}</span>
+      ${page < totalPages ? `<a href="${discoveryPagePath(page + 1)}">Next page</a>` : ''}
+    </nav>` : ''}
+  </div>
+</section>
+<script id="discovery-page-data" type="application/json">${data}</script>`;
+};
+
 export const registerSeoRoutes = async ({ app, collections, distDir }) => {
   const template = await readFile(path.join(distDir, 'index.html'), 'utf8');
   let sitemapCache = null;
@@ -218,7 +244,8 @@ export const registerSeoRoutes = async ({ app, collections, distDir }) => {
       path: '/',
       bodyHtml: renderHubIntro(
         'Cardano stake pool explorer',
-        'Explore Cardano stake pools with live data for active stake, saturation, delegators, fees and block history. Follow the latest pool blocks and compare the metrics that matter when choosing a stake pool.'
+        'Explore Cardano stake pools with live data for active stake, saturation, delegators, fees and block history. Follow the latest pool blocks and compare the metrics that matter when choosing a stake pool.',
+        { href: '/discover', label: 'Compare Cardano stake pools' }
       ),
       jsonLd: {
         '@context': 'https://schema.org',
@@ -230,17 +257,29 @@ export const registerSeoRoutes = async ({ app, collections, distDir }) => {
     });
   });
 
-  app.get('/discover', (req, res) => {
-    sendPage(res, {
-      title: 'Compare Cardano Stake Pools: Fees, Saturation & Blocks | adapools.xyz',
-      description: 'Find and compare Cardano stake pools by stake, saturation, margin, pledge, delegators, blocks and registration date.',
-      path: '/discover',
-      bodyHtml: renderHubIntro(
-        'Compare Cardano stake pools',
-        'Compare Cardano stake pools using live active stake, saturation, margin, fixed cost, pledge, delegator count and block history. Filter by the criteria that fit your staking preferences.',
-        { href: '/guides', label: 'New to pool metrics? Read the Cardano staking guides.' }
-      )
-    });
+  app.get('/discover', async (req, res) => {
+    const seo = getDiscoverySeo(new URL(req.originalUrl, SITE_URL).searchParams);
+    const notFound = () => sendPage(res, {
+      ...seo, noIndex: true,
+      bodyHtml: renderHubIntro('Pool list page not found', 'Browse the pool list from the first page.', {
+        href: '/discover', label: 'Compare Cardano stake pools'
+      })
+    }, 404);
+    const heading = seo.page > 1 && !seo.variant ? `Compare Cardano stake pools – page ${seo.page}` : 'Compare Cardano stake pools';
+    const description = 'Compare Cardano stake pools using live active stake, saturation, margin, fixed cost, pledge, delegator count and block history. Filter by the criteria that fit your staking preferences.';
+    const guide = { href: '/guides', label: 'New to pool metrics? Read the Cardano staking guides.' };
+
+    if (seo.variant) return sendPage(res, { ...seo, bodyHtml: renderHubIntro(heading, description, guide) });
+    if (!seo.page) return notFound();
+    try {
+      const result = await readPoolDiscovery(collections.poolCache, { page: seo.page });
+      if (seo.page > 1 && result.pools.length === 0) return notFound();
+      const intro = `<h1>${heading}</h1><p>${description}</p><p><a href="${guide.href}">${guide.label}</a></p>`;
+      return sendPage(res, { ...seo, bodyHtml: renderDiscovery(intro, result) });
+    } catch (error) {
+      console.error('[adapools] Failed to render pool discovery:', error);
+      res.status(503).type('text/plain').send('Page temporarily unavailable');
+    }
   });
 
   app.get('/pools/retired', (req, res) => {

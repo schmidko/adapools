@@ -122,6 +122,20 @@ const buildDiscoveryQuery = (query) => {
   return filters.length === 1 ? filters[0] : { $and: filters };
 };
 
+export const readPoolDiscovery = async (poolCache, params) => {
+  const page = parsePage(params.page);
+  const limit = parsePage(params.limit, 50, 100);
+  const sortBy = Object.hasOwn(DISCOVERY_SORTS, params.sortBy) ? params.sortBy : 'active_stake';
+  const sortOrder = params.sortOrder === 'asc' ? 1 : -1;
+  const query = buildDiscoveryQuery(params);
+  const sort = { [DISCOVERY_SORTS[sortBy]]: sortOrder, bech32_pool_id: 1 };
+  const [pools, total] = await Promise.all([
+    poolCache.find(query).sort(sort).skip((page - 1) * limit).limit(limit).toArray(),
+    poolCache.countDocuments(query)
+  ]);
+  return { pools: pools.map(normalizeDiscoveryPool), total, page, limit, sortBy, sortOrder: sortOrder === 1 ? 'asc' : 'desc' };
+};
+
 export const registerPoolRoutes = ({ app, collections, postgres, readCurrentDelegators }) => {
   app.get('/api/pools/retired', async (req, res) => {
     try {
@@ -215,24 +229,7 @@ export const registerPoolRoutes = ({ app, collections, postgres, readCurrentDele
 
   app.get('/api/pools/discover', async (req, res) => {
     try {
-      const page = parsePage(req.query.page);
-      const limit = Math.min(parsePage(req.query.limit, 50, 100), 100);
-      const sortBy = DISCOVERY_SORTS[req.query.sortBy] ? req.query.sortBy : 'active_stake';
-      const sortOrder = req.query.sortOrder === 'asc' ? 1 : -1;
-      const query = buildDiscoveryQuery(req.query);
-      const sort = { [DISCOVERY_SORTS[sortBy]]: sortOrder, bech32_pool_id: 1 };
-      const [pools, total] = await Promise.all([
-        collections.poolCache.find(query).sort(sort).skip((page - 1) * limit).limit(limit).toArray(),
-        collections.poolCache.countDocuments(query)
-      ]);
-      res.json({
-        pools: pools.map(normalizeDiscoveryPool),
-        total,
-        page,
-        limit,
-        sortBy,
-        sortOrder: sortOrder === 1 ? 'asc' : 'desc'
-      });
+      res.json(await readPoolDiscovery(collections.poolCache, req.query));
     } catch (error) {
       console.error('[adapools] Failed to load pool discovery:', error);
       res.status(500).json({ error: 'failed_to_load_pool_discovery' });

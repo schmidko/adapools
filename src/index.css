@@ -45,6 +45,9 @@ body {
 .pool-server-summary-id { overflow-wrap: anywhere; }
 #root:not(:empty) + .pool-server-summary { display: none; }
 
+.pool-server-summary li { margin-bottom: 6px; overflow-wrap: anywhere; }
+.discovery-server-pagination { display: flex; flex-wrap: wrap; gap: 16px; }
+
 .seo-hub-intro {
   width: 100%;
   margin: -4px 0 0;
