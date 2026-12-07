@@ -5,7 +5,16 @@ const normalizePoolEntry = (document) => ({
 });
 
 const fetchRetiredPools = async (collections) => {
-  const rows = await collections.retiredPoolMetrics.find({}).sort({ announced_tx_id: -1 }).limit(15).toArray();
+  const [rows, refresh] = await Promise.all([
+    collections.retiredPoolMetrics.find({}).sort({ announced_tx_id: -1 }).limit(15).toArray(),
+    collections.cacheMeta.findOne({ key: 'adapools-retired-pool-metrics' }, {
+      projection: { _id: 0, last_refreshed_at: 1, refresh_interval_hours: 1 }
+    })
+  ]);
+  const latestRowUpdate = rows.reduce((latest, row) => {
+    const updated = row.updated_at == null ? NaN : new Date(row.updated_at).getTime();
+    return Number.isFinite(updated) ? Math.max(latest, updated) : latest;
+  }, -Infinity);
   const cacheDocs = rows.length
     ? await collections.poolCache.find({ bech32_pool_id: { $in: rows.map((row) => row.bech32_pool_id) } }).toArray()
     : [];
@@ -28,7 +37,10 @@ const fetchRetiredPools = async (collections) => {
         updated_at: row.updated_at
       };
     }),
-    cached_at: new Date().toISOString()
+    cached_at: new Date().toISOString(),
+    // Older scheduler releases recorded a daily refresh only on the pool rows.
+    refresh_interval_hours: refresh?.refresh_interval_hours ?? 24,
+    last_refreshed_at: refresh?.last_refreshed_at ?? (Number.isFinite(latestRowUpdate) ? new Date(latestRowUpdate) : null)
   };
 };
 

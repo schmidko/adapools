@@ -128,6 +128,16 @@ const RetiredPoolsPage = () => {
           <Typography.Paragraph type="secondary">
             Track recent Cardano stake pool retirement filings, including the effective epoch, remaining active stake and delegator balances.
           </Typography.Paragraph>
+          {!loading && !error && (
+            <p className="retired-pools-update">
+              {result.refresh_interval_hours && <span>Updates every {result.refresh_interval_hours} hours</span>}
+              <span>
+                {result.last_refreshed_at
+                  ? <>Last updated <time dateTime={result.last_refreshed_at}>{formatTimestamp(result.last_refreshed_at)}</time></>
+                  : 'Last update unavailable'}
+              </span>
+            </p>
+          )}
         </div>
         <Link className="back-link" to="/discover"><ArrowLeftOutlined /> Discover pools</Link>
       </div>

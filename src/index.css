@@ -598,6 +598,15 @@ button.pool-ad-tile {
   max-width: 660px;
 }
 
+.retired-pools-update {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  color: var(--tile-muted);
+  font-size: 13px;
+}
+
 .retired-pools-loading {
   display: grid;
   min-height: 280px;
