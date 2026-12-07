@@ -6,8 +6,8 @@ import { api } from '../api/client.js';
 import Seo from '../components/Seo.jsx';
 import { compactPoolId, formatAda, formatAgeAgo } from '../utils/format.js';
 
-const PAGE_TITLE = 'Recently Retired Cardano Stake Pools & Retirement Data | adapools.xyz';
-const PAGE_DESCRIPTION = 'Track recent Cardano stake pool retirement filings, effective epochs, remaining active stake and delegator balances.';
+const PAGE_TITLE = 'Retired Cardano Stake Pools: Recent Retirement Filings | adapools.xyz';
+const PAGE_DESCRIPTION = 'Explore recently retired Cardano stake pools, retirement certificates, effective epochs, current stake balances and delegator counts. Follow Cardano pool retirement activity and review the latest on-chain retirement data.';
 
 const formatTimestamp = (value) => {
   if (!value) return 'Unknown';
@@ -125,19 +125,21 @@ const RetiredPoolsPage = () => {
       <div className="retired-pools-heading">
         <div>
           <Typography.Title level={1}>Recently retired pools</Typography.Title>
-          <Typography.Paragraph type="secondary">
-            Track recent Cardano stake pool retirement filings, including the effective epoch, remaining active stake and delegator balances.
-          </Typography.Paragraph>
-          {!loading && !error && (
-            <p className="retired-pools-update">
-              {result.refresh_interval_hours && <span>Updates every {result.refresh_interval_hours} hours</span>}
-              <span>
-                {result.last_refreshed_at
-                  ? <>Last updated <time dateTime={result.last_refreshed_at}>{formatTimestamp(result.last_refreshed_at)}</time></>
-                  : 'Last update unavailable'}
-              </span>
-            </p>
-          )}
+          <div className="retired-pools-summary">
+            <Typography.Paragraph type="secondary">
+              Explore recent Cardano stake pool retirement filings and see when each pool stops producing blocks. This list includes the retirement certificate filing epoch, effective retirement epoch, current remaining stake and the number of active delegators. Use these on-chain Cardano pool retirement details to follow changes across the stake pool network.
+            </Typography.Paragraph>
+            {!loading && !error && (
+              <p className="retired-pools-update">
+                {result.refresh_interval_hours && <span>Updates every {result.refresh_interval_hours} hours</span>}
+                <span>
+                  {result.last_refreshed_at
+                    ? <>Last updated <time dateTime={result.last_refreshed_at}>{formatTimestamp(result.last_refreshed_at)}</time></>
+                    : 'Last update unavailable'}
+                </span>
+              </p>
+            )}
+          </div>
         </div>
         <Link className="back-link" to="/discover"><ArrowLeftOutlined /> Discover pools</Link>
       </div>

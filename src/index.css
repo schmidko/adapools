@@ -593,18 +593,28 @@ button.pool-ad-tile {
   margin: 0;
 }
 
-.retired-pools-heading .ant-typography + .ant-typography {
+.retired-pools-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
   margin-top: 8px;
-  max-width: 660px;
+}
+
+.retired-pools-summary .ant-typography {
+  max-width: 800px;
 }
 
 .retired-pools-update {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   gap: 4px 16px;
-  margin: 8px 0 0;
+  justify-content: flex-end;
+  margin: 2px 0 0 auto;
   color: var(--tile-muted);
   font-size: 13px;
+  text-align: right;
 }
 
 .retired-pools-loading {
@@ -1719,6 +1729,17 @@ a.timeline-event-meta:hover {
   .retired-pools-heading {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .retired-pools-summary {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .retired-pools-update {
+    justify-content: flex-start;
+    margin: 0;
+    text-align: left;
   }
 
   .retired-pools-table .ant-table-tbody > tr > td {
