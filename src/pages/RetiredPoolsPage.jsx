@@ -129,16 +129,6 @@ const RetiredPoolsPage = () => {
             <Typography.Paragraph type="secondary">
               Explore recent Cardano stake pool retirement filings and see when each pool stops producing blocks. This list includes the retirement certificate filing epoch, effective retirement epoch, current remaining stake and the number of active delegators. Use these on-chain Cardano pool retirement details to follow changes across the stake pool network.
             </Typography.Paragraph>
-            {!loading && !error && (
-              <p className="retired-pools-update">
-                {result.refresh_interval_hours && <span>Updates every {result.refresh_interval_hours} hours</span>}
-                <span>
-                  {result.last_refreshed_at
-                    ? <>Last updated <time dateTime={result.last_refreshed_at}>{formatTimestamp(result.last_refreshed_at)}</time></>
-                    : 'Last update unavailable'}
-                </span>
-              </p>
-            )}
           </div>
         </div>
         <Link className="back-link" to="/discover"><ArrowLeftOutlined /> Discover pools</Link>
@@ -152,7 +142,19 @@ const RetiredPoolsPage = () => {
         <Card
           className="retired-pools-card"
           title={<span className="retired-pools-card-title"><ClockCircleOutlined /> Recent retirement filings</span>}
-          extra={<Tag>{result.retirements?.length || 0} pools</Tag>}
+          extra={(
+            <div className="retired-pools-card-extra">
+              <p className="retired-pools-update">
+                {result.refresh_interval_hours && <span>Updates every {result.refresh_interval_hours} hours</span>}
+                <span>
+                  {result.last_refreshed_at
+                    ? <>Last updated <time dateTime={result.last_refreshed_at}>{formatTimestamp(result.last_refreshed_at)}</time></>
+                    : 'Last update unavailable'}
+                </span>
+              </p>
+              <Tag>{result.retirements?.length || 0} pools</Tag>
+            </div>
+          )}
         >
           {result.retirements?.length ? (
             <Table
