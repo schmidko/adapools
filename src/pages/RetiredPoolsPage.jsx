@@ -152,7 +152,6 @@ const RetiredPoolsPage = () => {
                     : 'Last update unavailable'}
                 </span>
               </p>
-              <Tag>{result.retirements?.length || 0} pools</Tag>
             </div>
           )}
         >
