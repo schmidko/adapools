@@ -18,6 +18,21 @@ const EpochProgressCard = ({epoch = {}}) => {
   );
 };
 
+const stakeChange = (current, previous) => {
+  if (current == null || previous == null) return null;
+  try {
+    const change = BigInt(current) - BigInt(previous);
+    return `${change > 0n ? '+' : change < 0n ? '−' : ''}${formatAda((change < 0n ? -change : change).toString(), 0)}`;
+  } catch { return null; }
+};
+
+const numberChange = (current, previous, decimals = 0, suffix = '') => {
+  if (current == null || previous == null || !Number.isFinite(Number(current)) || !Number.isFinite(Number(previous))) return null;
+  const difference = Number(current) - Number(previous);
+  const rounded = Number(difference.toFixed(decimals));
+  return `${rounded > 0 ? '+' : ''}${rounded.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`;
+};
+
 const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
   const epochMetrics = type === 'pool' ? epoch : metrics;
   const updatedAt = Date.parse(metrics.updated_at);
@@ -47,7 +62,7 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
 
   const items = type === 'pool'
     ? [
-      {label: 'Saturation', value: formatPercent(metrics.saturation_percent), variant: 'compact'},
+      {label: 'Saturation', value: formatPercent(metrics.saturation_percent), variant: 'compact', change: numberChange(metrics.saturation_percent, metrics.previous_epoch_saturation_percent, 2, ' pp')},
       {label: 'Fixed cost', value: formatAda(metrics.fixed_cost_lovelace, 0), variant: 'compact'},
       {label: 'Margin', value: formatPercent(metrics.margin_percent), variant: 'compact'}
     ]
@@ -64,6 +79,7 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
         label: 'Delegators',
         value: formatNumber(metrics.delegators),
         variant: 'compact',
+        change: numberChange(metrics.delegators, metrics.previous_epoch_delegators),
         href: poolId ? `/pool/${encodeURIComponent(poolId)}/delegators` : null
       },
     {
@@ -76,11 +92,12 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
     {
       label: 'Current stake',
       value: formatAda(metrics.current_stake_lovelace ?? metrics.active_stake_lovelace, 0),
+      change: stakeChange(metrics.active_stake_lovelace, metrics.previous_epoch_stake_lovelace),
       description: 'The latest active stake snapshot. Newly delegated ADA becomes active after Cardano’s stake activation delay.'
     }
   ];
 
-  const renderItem = ({ label, value, variant, href, description, details, notice }) => {
+  const renderItem = ({ label, value, variant, href, description, details, notice, change }) => {
     const slotClassName = `metric-card-slot${variant ? ` metric-card-${variant}` : ''}`;
     const title = description ? <Tooltip title={description}>{label}</Tooltip> : label;
     const card = (
@@ -89,6 +106,11 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
           title={href ? <>{title} <LinkOutlined className="metric-card-link-icon" /></> : title}
           value={value || '-'}
         />
+        {change != null && metrics.previous_epoch != null && metrics.current_epoch != null && (
+          <Typography.Text type="secondary" className="metric-epoch-change" title={`Change from epoch ${metrics.previous_epoch} to epoch ${metrics.current_epoch}`}>
+            {change} <span>vs epoch {metrics.previous_epoch}</span>
+          </Typography.Text>
+        )}
         {details}
         {notice && <Typography.Text type="warning">{notice}</Typography.Text>}
       </Card>

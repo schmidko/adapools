@@ -1006,6 +1006,14 @@ button.pool-ad-tile {
   text-overflow: ellipsis;
 }
 
+.metric-epoch-change {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .metric-balance-breakdown {
   display: grid;
   gap: 4px;

@@ -8,7 +8,6 @@ import PoolBlockTimeline from '../components/PoolBlockTimeline.jsx';
 import PoolIdentity from '../components/PoolIdentity.jsx';
 import Seo from '../components/Seo.jsx';
 import PoolAdsBanner from '../components/PoolAdsBanner.jsx';
-import { formatAda } from '../utils/format.js';
 
 const BLOCK_VIEW_STORAGE_KEY = 'adapools-pool-block-view';
 
@@ -95,16 +94,6 @@ const PoolPage = () => {
       />
       <PoolIdentity pool={pool} poolId={poolId} aside={<PoolAdsBanner />} />
       <MetricsBar metrics={metrics || {}} type="pool" epoch={cardanoMetrics} poolId={poolId} />
-      {metrics?.previous_epoch_stake_lovelace != null && metrics?.active_stake_lovelace != null && metrics?.previous_epoch_delegators != null && (
-        <div className="pool-epoch-comparison">
-          <Typography.Title level={3}>Changes since epoch {metrics.previous_epoch}</Typography.Title>
-          <Typography.Paragraph type="secondary">Comparing active stake and delegators in epoch {metrics.current_epoch} with the previous epoch snapshot.</Typography.Paragraph>
-          <Typography.Text>Active stake: {(() => {
-            const change = BigInt(metrics.active_stake_lovelace) - BigInt(metrics.previous_epoch_stake_lovelace);
-            return `${change > 0n ? '+' : change < 0n ? '−' : ''}${formatAda((change < 0n ? -change : change).toString(), 0)}`;
-          })()} · Delegators: {metrics.delegators - metrics.previous_epoch_delegators > 0 ? '+' : ''}{(metrics.delegators - metrics.previous_epoch_delegators).toLocaleString()}{metrics.previous_epoch_saturation_percent != null && metrics.saturation_percent != null && <> · Saturation: {metrics.saturation_percent - metrics.previous_epoch_saturation_percent > 0 ? '+' : ''}{(metrics.saturation_percent - metrics.previous_epoch_saturation_percent).toFixed(2)} percentage points</>}</Typography.Text>
-        </div>
-      )}
       <div className="block-view-section">
         <div className="section-toolbar">
           <Typography.Title level={3}>
