@@ -155,8 +155,10 @@ const AdaFlowItem = ({ item, now }) => {
 
 const PoolLifecycleItem = ({ item, now }) => {
   const isRetired = item.lifecycle?.stage === 'retired';
-  const title = isRetired ? 'Pool retired' : 'Pool registered';
-  const epoch = isRetired ? item.lifecycle?.retiring_epoch : item.epoch_no;
+  const isAnnouncement = item.lifecycle?.stage === 'retirement_announced';
+  const isFeeChange = item.lifecycle?.stage === 'fee_changed';
+  const title = isRetired ? 'Pool retired' : isAnnouncement ? 'Retirement announced' : isFeeChange ? 'Pool fees changed' : 'Pool registered';
+  const epoch = isRetired || isAnnouncement ? item.lifecycle?.retiring_epoch : item.epoch_no;
   const epochLabel = Number.isFinite(Number(epoch)) ? `Epoch ${epoch}` : null;
   const announcedAt = item.lifecycle?.announced_time;
 
@@ -174,7 +176,8 @@ const PoolLifecycleItem = ({ item, now }) => {
       </div>
       {epochLabel && <div className={`timeline-event-amount${fitClass(epochLabel)}`}>{epochLabel}</div>}
       <div className="timeline-event-body">
-        {announcedAt && (
+        {isFeeChange && <span className="timeline-event-meta">Margin {(item.lifecycle.previous_margin * 100).toFixed(2)}% → {(item.lifecycle.margin * 100).toFixed(2)}% · Fixed cost {formatAda(item.lifecycle.previous_fixed_cost_lovelace, 0)} → {formatAda(item.lifecycle.fixed_cost_lovelace, 0)}</span>}
+        {announcedAt && !isAnnouncement && (
           <span className="timeline-event-meta">
             Announced {formatAgeAgo(announcedAt, now)}
           </span>
@@ -201,7 +204,8 @@ const PoolLifecycleItem = ({ item, now }) => {
 const EVENT_FILTER_KINDS = {
   blocks: 'block',
   ada: 'wallet_ada_flow',
-  delegation: 'delegation_change'
+  delegation: 'delegation_change',
+  lifecycle: 'pool_lifecycle'
 };
 
 const PoolBlockTimeline = ({ poolId, previewItems, eventFilter = 'all', layout = 'history' }) => {
@@ -272,7 +276,7 @@ const PoolBlockTimeline = ({ poolId, previewItems, eventFilter = 'all', layout =
   }
 
   if (visibleItems.length === 0) {
-    return <Empty description={items.length === 0 ? 'No timeline history yet' : 'No events match this filter'} />;
+    return <><Empty description={items.length === 0 ? 'No timeline history yet' : 'No events match this filter in the loaded history'} />{hasMore && items.length > 0 && <div className="timeline-sentinel"><Button loading={loadingMore} onClick={() => loadBlocks({ beforeTime: items[items.length - 1]?.time })}>Load older events</Button></div>}</>;
   }
 
   return (
