@@ -881,6 +881,37 @@ button.pool-ad-tile {
   white-space: nowrap;
 }
 
+.delegator-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+
+.delegator-card-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.delegator-card-address {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.delegator-card dl {
+  margin: 16px 0 0;
+}
+
+.delegator-card dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.delegator-card dt { color: var(--tile-muted); }
+.delegator-card dd { margin: 0; text-align: right; }
+.delegator-cards-pagination { margin-top: 20px; text-align: right; }
+
 .stake-address {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }

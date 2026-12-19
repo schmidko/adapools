@@ -113,7 +113,7 @@ const HomePage = () => {
         </Typography.Paragraph>
       </div>
       <MetricsBar metrics={metrics} />
-      <SyncStatus states={syncStates} />
+      <SyncStatus states={syncStates} now={now} />
       <BlockTicker
         blocks={blocks}
         loading={loading}

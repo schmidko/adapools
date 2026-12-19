@@ -332,7 +332,7 @@ export const registerSeoRoutes = async ({ app, collections, distDir }) => {
     try {
       const pool = await collections.poolCache.findOne(
         { bech32_pool_id: req.params.poolId },
-        { projection: { _id: 0, bech32_pool_id: 1, ticker: 1, name: 1 } }
+        { projection: { _id: 0, bech32_pool_id: 1, ticker: 1, name: 1, delegators: 1, delegators_numeric: 1 } }
       );
       if (!pool) {
         sendPage(res, {
@@ -345,12 +345,13 @@ export const registerSeoRoutes = async ({ app, collections, distDir }) => {
       }
 
       const label = pool.ticker || pool.name || pool.bech32_pool_id;
+      const count = asNumber(pool.delegators_numeric ?? pool.delegators);
       sendPage(res, {
-        title: `Delegators | ${label} | adapools.xyz`,
-        description: `Delegators for Cardano stake pool ${label} in the active epoch and at the latest verified block.`,
+        title: `${label} Delegators | Cardano Stake Pool | adapools.xyz`,
+        description: `Explore ${label} Cardano stake pool delegators, delegated ADA, pool share and current delegation data on adapools.xyz.`,
         path: req.path,
-        noIndex: true,
-        bodyHtml: `<section class="pool-server-summary"><div class="pool-server-summary-inner"><h1>Pool delegators</h1><p>Delegators for ${escapeHtml(label)}.</p></div></section>`
+        noIndex: !(pool.ticker || pool.name) || !(count > 0),
+        bodyHtml: `<section class="pool-server-summary"><div class="pool-server-summary-inner"><h1>${escapeHtml(label)} Cardano stake pool delegators</h1><p>Explore delegators for ${escapeHtml(label)} and compare delegated stake, stake addresses and each delegator's share of the pool.${count > 0 ? ` The pool has ${formatNumber(count)} delegators in the cached pool metrics.` : ''}</p><p>The epoch snapshot shows stake active for the current epoch. Current delegations show valid delegations and balances at a verified block, including unspent ADA and unwithdrawn rewards.</p><p><a href="/pool/${encodeURIComponent(pool.bech32_pool_id)}">View ${escapeHtml(label)} pool details</a></p></div></section>`
       });
     } catch (error) {
       console.error('[adapools] Failed to render pool delegators SEO page:', error);

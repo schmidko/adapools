@@ -691,6 +691,36 @@ snapshot reader. The list shows registered stake addresses with a valid
 delegation, including addresses without UTXOs. It ranks them by unspent ADA
 plus unwithdrawn rewards and displays the verified snapshot checkpoint.
 
+## Visitor Analytics
+
+Adapools uses the shared, self-hosted [Umami](https://umami.is/) instance on
+`r01` for privacy-friendly visitor analytics. The tracking script is loaded
+from the same-site path `/stats/script.js`; its Umami website ID is configured
+in `index.html`.
+
+### Operations
+
+- Umami runs as the Docker Compose project in `/home/mog/umami` on `r01`.
+- The `umami` container listens only on `127.0.0.1:3050`; its data is stored
+  in the companion `umami-db` PostgreSQL container, not in the project's
+  MongoDB database.
+- The dashboard is intentionally not exposed at `https://adapools.xyz/stats`.
+  To access it securely, open an SSH tunnel and then visit
+  `http://localhost:3050`:
+
+  ```bash
+  ssh -L 3050:127.0.0.1:3050 r01
+  ```
+
+- Verify the service without changing server state:
+
+  ```bash
+  ssh r01 'cd /home/mog/umami && docker compose ps'
+  ```
+
+Do not add application-level pageview or visitor collections to MongoDB:
+Umami is the single source of truth for website traffic.
+
 ## Pool Header Ads
 
 The optional pool ads consist of two header slots. Free slots show self-promotion;
