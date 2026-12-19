@@ -36,11 +36,11 @@ const MetricsBar = ({metrics = {}, type = 'cardano', epoch, poolId}) => {
     <dl className="metric-balance-breakdown">
       <div>
         <dt>Unspent ADA (UTXO)</dt>
-        <dd>{formatAda(balanceUtxo, 6)}</dd>
+        <dd>{formatAda(balanceUtxo, 0)}</dd>
       </div>
       <div>
         <dt>Unwithdrawn rewards</dt>
-        <dd>{formatAda(balanceRewards, 6)}</dd>
+        <dd>{formatAda(balanceRewards, 0)}</dd>
       </div>
     </dl>
   );
