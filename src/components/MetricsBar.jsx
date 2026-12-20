@@ -3,7 +3,7 @@ import { Card, Progress, Statistic, Tooltip, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import {formatAda, formatNumber, formatPercent} from '../utils/format.js';
 
-const EpochProgressCard = ({epoch = {}}) => {
+export const EpochProgressCard = ({epoch = {}}) => {
   const epochNo = epoch.current_epoch;
   const percent = Math.min(Math.max(Number(epoch.epoch_progress_percent || 0), 0), 100);
 

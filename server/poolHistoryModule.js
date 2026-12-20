@@ -1,7 +1,7 @@
 export const registerPoolHistoryRoutes = ({ app, cacheMeta, now = Date.now }) => {
   app.get('/api/pools/history', async (_req, res) => {
     try {
-      const data = await cacheMeta.findOne({ key: 'adapools-pool-network-history', version: 1 }, {
+      const data = await cacheMeta.findOne({ key: 'adapools-pool-network-history', version: 2 }, {
         projection: { _id: 0, current_epoch: 1, as_of: 1, updated_at: 1, checkpoint_height: 1, history: 1, new_pools: 1, retired_pools: 1 }
       });
       if (!data || !Array.isArray(data.history) || !data.history.length) return res.status(503).json({ error: 'pool_history_unavailable' });

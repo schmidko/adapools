@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Typography } from 'antd';
 import { api } from '../api/client.js';
 import BlockTicker from '../components/BlockTicker.jsx';
-import MetricsBar from '../components/MetricsBar.jsx';
+import { EpochProgressCard } from '../components/MetricsBar.jsx';
 import Seo from '../components/Seo.jsx';
 import SyncStatus from '../components/SyncStatus.jsx';
 import PoolAdsBanner from '../components/PoolAdsBanner.jsx';
@@ -113,8 +113,8 @@ const HomePage = () => {
           Explore Cardano stake pools with live data for active stake, saturation, delegators, fees and block history. Use adapools.xyz to follow the latest pool blocks and compare the metrics that matter when choosing a stake pool.
         </Typography.Paragraph>
       </div>
-      <MetricsBar metrics={metrics} />
-      <PoolHistory />
+      <div className="home-epoch-progress"><EpochProgressCard epoch={metrics} /></div>
+      <PoolHistory metrics={metrics} />
       <SyncStatus states={syncStates} now={now} />
       <BlockTicker
         blocks={blocks}

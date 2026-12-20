@@ -5,7 +5,7 @@ import { registerPoolHistoryRoutes } from '../server/poolHistoryModule.js';
 const invoke = async (data, now) => {
   let handler;
   registerPoolHistoryRoutes({ app: { get: (_, fn) => { handler = fn; } }, cacheMeta: { findOne: async (filter, options) => {
-    assert.deepEqual(filter, { key: 'adapools-pool-network-history', version: 1 });
+    assert.deepEqual(filter, { key: 'adapools-pool-network-history', version: 2 });
     assert.equal(options.projection.history, 1);
     assert.equal(options.projection.updates, undefined);
     return data;

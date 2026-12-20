@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Card, Segmented, Statistic, Tooltip, Typography } from 'antd';
-import { formatNumber } from '../utils/format.js';
+import { formatNumber, formatPercent } from '../utils/format.js';
 import { api } from '../api/client.js';
 
-const PoolHistory = () => {
+const PoolHistory = ({ metrics = {} }) => {
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
   const [selectedEpoch, setSelectedEpoch] = useState(null);
@@ -72,11 +72,15 @@ const PoolHistory = () => {
           <div className="pool-history-axis"><span>Epoch {points[0].epoch}</span><span>Epoch {points.at(-1).epoch}</span></div>
         </> : <Typography.Text type="secondary">{error ? 'History temporarily unavailable' : 'Loading history…'}</Typography.Text>}
         <Typography.Text type={data?.stale || error ? 'warning' : 'secondary'} className="pool-history-note">
-          {(data?.stale || (error && data)) && 'Cached · '}{asOf ? `As of ${asOf} · ` : ''}Not retired · declared pledge &gt; 1,000 ADA · hover for each epoch
+          {(data?.stale || (error && data)) && 'Cached · '}{asOf ? `As of ${asOf} · ` : ''}Not retired · active stake &gt; 0 ADA · hover for each epoch
         </Typography.Text>
       </Card>
-      <Card size="small" className="metric-card"><Statistic title={<Tooltip title="Pools with their first registration in the 30 days ending at the displayed data time.">New pools · last 30 days</Tooltip>} value={data ? formatNumber(data.new_pools) : '—'} /></Card>
-      <Card size="small" className="metric-card"><Statistic title={<Tooltip title="Pools whose retirement took effect in the 30 days ending at the displayed data time; cancelled retirements are excluded.">Retired pools · last 30 days</Tooltip>} value={data ? formatNumber(data.retired_pools) : '—'} /></Card>
+      <div className="pool-history-kpis">
+        <Card size="small" className="metric-card"><Statistic title="Latest block" value={metrics.latest_block_no == null ? '—' : formatNumber(metrics.latest_block_no)} /></Card>
+        <Card size="small" className="metric-card"><Statistic title="Avg full 1h" value={metrics.avg_block_fullness_1h == null ? '—' : formatPercent(metrics.avg_block_fullness_1h)} /></Card>
+        <Card size="small" className="metric-card"><Statistic title={<Tooltip title="Pools with their first registration in the 30 days ending at the displayed data time.">New pools · last 30 days</Tooltip>} value={data ? formatNumber(data.new_pools) : '—'} /></Card>
+        <Card size="small" className="metric-card"><Statistic title={<Tooltip title="Pools whose retirement took effect in the 30 days ending at the displayed data time; cancelled retirements are excluded.">Retired pools · last 30 days</Tooltip>} value={data ? formatNumber(data.retired_pools) : '—'} /></Card>
+      </div>
     </section>
   );
 };
