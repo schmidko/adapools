@@ -6,6 +6,7 @@ import MetricsBar from '../components/MetricsBar.jsx';
 import Seo from '../components/Seo.jsx';
 import SyncStatus from '../components/SyncStatus.jsx';
 import PoolAdsBanner from '../components/PoolAdsBanner.jsx';
+import PoolHistory from '../components/PoolHistory.jsx';
 
 const mergeBlock = (blocks, nextBlock) => {
   if (!nextBlock?.block_no) return blocks;
@@ -113,6 +114,7 @@ const HomePage = () => {
         </Typography.Paragraph>
       </div>
       <MetricsBar metrics={metrics} />
+      <PoolHistory />
       <SyncStatus states={syncStates} now={now} />
       <BlockTicker
         blocks={blocks}

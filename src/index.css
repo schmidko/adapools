@@ -922,6 +922,38 @@ button.pool-ad-tile {
   gap: 12px;
 }
 
+.pool-history-section {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.pool-history-heading, .pool-history-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pool-history-chart svg {
+  display: block;
+  width: 100%;
+  height: 55px;
+  margin-top: 6px;
+  color: var(--event-positive);
+}
+
+.pool-history-axis, .pool-history-note {
+  color: var(--tile-muted);
+  font-size: 11px;
+}
+
+.pool-history-note { display: block; margin-top: 4px; }
+
+@media (max-width: 700px) {
+  .pool-history-section { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pool-history-chart { grid-column: 1 / -1; }
+}
+
 .metric-card-link {
   display: block;
   color: inherit;

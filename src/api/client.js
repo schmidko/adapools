@@ -23,6 +23,7 @@ const sendJson = async (url, method, body) => {
 
 export const api = {
   getCardanoMetrics: () => fetchJson('/api/cardano/metrics'),
+  getPoolHistory: () => fetchJson('/api/pools/history'),
   getLatestBlocks: (limit = 120) => fetchJson(`/api/blocks/latest?limit=${limit}`),
   getPoolMetrics: (poolId) => fetchJson(`/api/pools/${encodeURIComponent(poolId)}/metrics`),
   getPoolBlocks: (poolId, { limit = 20, beforeBlockNo } = {}) => {
