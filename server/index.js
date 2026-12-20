@@ -40,7 +40,6 @@ const postgres = createPostgres();
 const snapshotVersion = process.env.ADAPOOLS_POOL_SNAPSHOT_VERSION_ID?.trim().toLowerCase();
 const snapshotUrl = process.env.ADAPOOLS_POOL_SNAPSHOT_DATABASE_URL?.trim();
 const chainUrl = getConnectionString();
-const poolHistoryDb = chainUrl ? createSnapshotPostgres(chainUrl, { statementTimeout: 10000 }) : null;
 const snapshotMaxAgeMs = Number(process.env.ADAPOOLS_POOL_SNAPSHOT_MAX_AGE_MS);
 const rewardMaxAgeMs = Number(process.env.ADAPOOLS_POOL_SNAPSHOT_REWARD_MAX_AGE_MS || snapshotMaxAgeMs);
 const snapshotPool = isPoolSnapshotVersion(snapshotVersion) && snapshotUrl && chainUrl && snapshotUrl !== chainUrl &&
@@ -69,7 +68,7 @@ app.get('/api/health', (req, res) => {
 
 registerBlockRoutes({ app, collections: mongo.collections });
 registerMetricsRoutes({ app, collections: mongo.collections, readPoolBalance });
-if (poolHistoryDb) registerPoolHistoryRoutes({ app, postgres: poolHistoryDb });
+registerPoolHistoryRoutes({ app, cacheMeta: mongo.collections.cacheMeta });
 registerPoolRoutes({ app, collections: mongo.collections, postgres, readCurrentDelegators });
 registerPoolAdRoutes({ app, collections: mongo.collections, postgres });
 
@@ -98,7 +97,6 @@ const shutdown = async () => {
   await postgres.close().catch(() => {});
   await snapshotPool?.end().catch(() => {});
   await delegatorsPool?.end().catch(() => {});
-  await poolHistoryDb?.end().catch(() => {});
   await snapshotChain?.end().catch(() => {});
   server.close(() => process.exit(0));
 };
